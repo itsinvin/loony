@@ -72,9 +72,10 @@ monster task. It is:
 1. **The static world's structures** — pre-built in the title's data, in the
    console's node format, inside the dump's `pack\*_bvh4` archives (7.73 GB in
    `core_bvh4` alone). A decoder that walks those nodes and emits the geometry
-   they carry. This part *is* the node-format work the family describes —
-   and whether those archives are readable by this fork is not yet measured: the
-   scanner skipped them for size.
+   they carry. This part *is* the node-format work the family describes.
+
+   And the container they sit in is **not the problem it was assumed to be** —
+   see below.
 2. **The dynamic structures** — built every frame by `XboxBvhBuilder` through
    the standard build description, plus the console's batched and rehydrate
    extensions. This part is *translation of the extensions*, not decoding.
@@ -82,6 +83,37 @@ monster task. It is:
 The measurement that says how much each part costs does not exist yet: a run with
 `VICTORY_BVH_BUILDER=1` on a machine with the RAM for it, with `VICTORY_MARKS=1`
 and a PIX/Nsight capture, recording what the builder is asked to build and when.
+
+## The container the BVH data sits in
+
+The family's note is that the title's data is in sealed, encrypted archives, so
+the static structures were out of reach. The first 32 bytes of three of the
+dump's archives say otherwise:
+
+```
+shaders.rpf     39 46 50 52 40 86 00 00 20 86 00 00 a0 00 00 00  f9 e3 31 0d 67 3e b3 ef  00 7a 04 00 50 01 00 00
+core_bvh4.rpf   39 46 50 52 00 fe 00 00 c0 cb 00 00 f0 1b 01 00  1c b3 7f ff f0 66 0c 56  00 7a 04 00 50 01 00 00
+levels.rpf      39 46 50 52 70 b0 01 00 40 5f 01 00 e0 d2 01 00  90 0e 68 e1 c6 7a a2 18  00 7a 04 00 50 01 00 00
+```
+
+- `39 46 50 52` is `9FPR`, the same magic in every one of them: a plain container
+  header, not an encrypted blob.
+- Bytes 24 to 31 are identical in all three (`00 7a 04 00 50 01 00 00`): the same
+  trailing structure in the same layout.
+- The only per-archive difference in those 32 bytes is the 8 bytes at offset 16 —
+  which is what a per-archive identifier or checksum looks like, not a key.
+- And the contents are in the clear somewhere in the format: a raw scan of
+  `shaders.rpf` finds 26,503 shader containers without any decompression step.
+
+So the container format is not the blocker for goal 4's static half. What is
+missing is someone parsing RPF9's table of contents — which this fork has no
+reader for at all (nothing in the tree names `9FPR` or RPF) — and then the BVH
+node format itself. Neither is decryption.
+
+**Not measured:** which entries in `core_bvh4.rpf` are compressed, how the TOC is
+laid out past the header, and what the compression is. The shader scanner skipped
+the file for size (its limit is 2 GiB), so it was never tried. The next step is a
+reader, and the first question a reader answers is the TOC's layout.
 
 ## What is measured here, and what is not
 

@@ -151,6 +151,13 @@ So "sealed" was a claim this fork made about all thirteen archives at once, and
 it was wrong for one of them. The honest statement is the table: the shader
 archive is readable, the rest was not measured, and nothing decrypts anything.
 
+**And the container format itself is not encrypted.** The first 32 bytes of
+`shaders.rpf`, `core_bvh4.rpf` and `levels.rpf` share the same magic
+(`39 46 50 52`, `9FPR`), the same bytes 24 to 31, and differ only in 8 bytes at
+offset 16 — a per-archive identifier, not a key. What blocks reading one is not
+decryption but that this fork has no RPF9 reader at all. See
+[loony-raytracing.md](loony-raytracing.md).
+
 **And the ray-tracing data has its own archives.** The dump has a `pack\` folder
 whose `*_bvh4` archives are the title's BVH data:
 
@@ -159,9 +166,9 @@ pack\core_bvh4\core_bvh4.rpf                     7.73 GB
 pack\story000_bvh4\...   pack\shared_minigame000_bvh4\...
 ```
 
-That is goal 4's static half, and whether those particular archives are readable
-by the fork is *not* yet measured — the scanner skipped them for size, so they
-are the first thing to try on a machine with the time for it.
+That is goal 4's static half. Whether its entries are compressed, and how the
+table of contents is laid out, are not yet measured: the shader scanner skipped
+the file for size (its limit is 2 GiB), so it was never tried.
 
 ## Why the work is ordered the way it is
 
