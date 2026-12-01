@@ -2,7 +2,7 @@
 //!
 //! `victory title` reads the title's own files and reports what it is: its
 //! identity, its executable's headers, what its imports are *for*, and the
-//! sealed archives sitting beside it. Nothing is run, nothing is decrypted and
+//! the archives sitting beside it. Nothing is run, nothing is decrypted and
 //! nothing is written — the numbers here are what every later decision is aimed
 //! at, so they are measured rather than remembered.
 //!
@@ -198,8 +198,9 @@ pub fn run(dir: Option<PathBuf>) -> Result<()> {
         .collect();
     println!("console side : {}", console.join(" "));
 
-    // Sealed containers. Listed so a run can say what it would need, and never
-    // opened: nothing here decrypts or unpacks anything.
+    // The archives beside the executable. Listed so a run can say what it would
+    // need, and never opened: which of them are readable is a question for the
+    // tool that reads them, and nothing here decrypts or unpacks anything.
     let mut archives: Vec<String> = Vec::new();
     let entries = std::fs::read_dir(&folder)
         .with_context(|| format!("reading the directory {}", folder.display()))?;
@@ -220,7 +221,11 @@ pub fn run(dir: Option<PathBuf>) -> Result<()> {
     archives.sort();
     if !archives.is_empty() {
         println!("archives     : {}", archives.join(", "));
-        println!("             : sealed containers; nothing here decrypts or unpacks them");
+        // Which of them are readable is a question for the tool that reads
+        // them, not for this report: `shaders.rpf` hands its containers to
+        // `victory shader-info` (26,503 of them), and nothing here opens,
+        // decrypts or unpacks any of them.
+        println!("             : RPF9 / XVD containers; this report opens none of them");
     }
 
     Ok(())

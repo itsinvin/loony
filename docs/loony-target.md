@@ -15,7 +15,7 @@ executable   game_scarlett_master.exe   120181760 bytes
 format       x64, subsystem 2 (windows-gui), image base 0x140000000
 sections     .text .rdata .data .pdata .retplne .tls .voltbl .xbld .reloc .xbld
 imports      587 functions from 68 DLLs
-archives     13, sealed
+archives     13 (RPF9 / XVD)
 ```
 
 ## Identity (`appxmanifest.xml`, `MicrosoftGame.Config`)
@@ -132,9 +132,36 @@ would hide the question of what it is, which is why it stays where it is.
 | `data.rpf` | 459 MB | game data |
 | `common.rpf`, `script.rpf`, `appdata0.rpf`, `Catalog000.bin` | — | the rest |
 
-`*.rpf` files are RPF9 archives and `.xvd` is a sealed container: both are
-encrypted. **This fork never decrypts anything.** Where a container is sealed we
-say so and stop — see [asset-policy.md](asset-policy.md).
+`*.rpf` files are RPF9 archives and `.xvd` is an XVD container. **This fork never
+decrypts anything.** See [asset-policy.md](asset-policy.md).
+
+**Which of them are readable, measured** — `victory shader-info` scans a file for
+shader containers, so it also answers whether its bytes can be read at all:
+
+| Archive | Containers found | What that says |
+|---|---:|---|
+| `shaders.rpf` (392 MB) | **26,503** | readable: this is where the title's shaders live, and the fork reads it |
+| `game_scarlett_master.exe` | 15 | the plain executable |
+| `XboxBvhBuilder.dll` | 52 | the builder's own programs, as compute containers with LLVM bitcode |
+| `common.rpf`, `script.rpf`, `data.rpf`, `textures.rpf`, `appdata0.rpf` | 0 | scanned, none found |
+| `levels.rpf`, `audio.rpf`, `movies.rpf`, `navmeshes.rpf`, `packs.rpf`, `anim.rpf` | not scanned | too large for the scanner's limit, not claimed either way |
+| `gameos.xvd` | 0 | an XVD container, not read |
+
+So "sealed" was a claim this fork made about all thirteen archives at once, and
+it was wrong for one of them. The honest statement is the table: the shader
+archive is readable, the rest was not measured, and nothing decrypts anything.
+
+**And the ray-tracing data has its own archives.** The dump has a `pack\` folder
+whose `*_bvh4` archives are the title's BVH data:
+
+```
+pack\core_bvh4\core_bvh4.rpf                     7.73 GB
+pack\story000_bvh4\...   pack\shared_minigame000_bvh4\...
+```
+
+That is goal 4's static half, and whether those particular archives are readable
+by the fork is *not* yet measured — the scanner skipped them for size, so they
+are the first thing to try on a machine with the time for it.
 
 ## Why the work is ordered the way it is
 

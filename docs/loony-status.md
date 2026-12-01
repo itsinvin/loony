@@ -9,7 +9,8 @@ Stated here so this fork's own additions are not mistaken for the base's:
 | Piece | State | Evidence |
 |---|---|---|
 | PE loader, and `d3d12_xs.dll`, `GameInput.dll`, `XCRDAPI.dll`, `xmem.dll`, `AcpHal.dll` … answered | **works** | the title runs: 587 imports bound, its own code runs |
-| Shader translation + pipeline cache + warm-up | **works** | `victory shaders`, `victory warm`, `scripts\play-foxhound.ps1 -PrepareOnly` |
+| Shader translation | **works**, and it has now been run on this title | `victory shaders <dump>` on the real dump: **25,765 shaders translated into the cache in 481 s**, of 25,985 found, with 220 that do not translate (below) |
+| Pipeline cache + warm-up | **works** | `victory warm`, `scripts\play-foxhound.ps1 -PrepareOnly` |
 | Frame pacing (including 60 instead of the title's 30) | **works** | `VICTORY_FRAME_INTERVAL_MS=16.667` |
 | Frame-time line: median, p95, p99, longest, over-50/over-100 counts | **works** | logged once a second |
 | CPU timeline (Chrome/Perfeto trace, spans, waits, GPU submission begin/end) | **works** | `VICTORY_TIMELINE=<file>`, diagnostics build |
@@ -20,12 +21,32 @@ Stated here so this fork's own additions are not mistaken for the base's:
 foxhound's own measured result, on an RTX 4070 SUPER: median 33.3 ms (30 fps) over
 20 minutes of driving, with ray tracing **off**.
 
+## The translation run against this title, 2026-12-01
+
+`victory shaders <dump>` against the real dump (RTX 4060 Ti host, 6 P + 3 E cores,
+481 seconds):
+
+```
+25765 shaders in the cache, 220 do not translate, 481 s
+198  a container without a vertex, pixel, compute or mesh program is not supported
+ 17  no wave32 lowering for this wave64 program
+  5  a descriptor read only as data is not supported
+```
+
+So **99.15%** of the title's shaders translate. The three that do not are a
+concrete worklist rather than a vague worry, and the 195 `Es`/`Gs` containers the
+info scan reports are almost certainly that first bucket (amplification and
+mesh-shading export stages, which the translator's stage list does not name).
+
+The whole set is console-format: the info scan reports `PC-standard layout 0`,
+so nothing here is a PC shader already.
+
 ## Added by this fork
 
 | Piece | State | Evidence |
 |---|---|---|
 | **PIX + Nsight marker events** (`crates/victory-gpu/src/markers.rs`) | **works** | unit tests pass; `VICTORY_MARKS=1` puts `the title's work: N calls` and the layer's own ranges on the card's timeline |
-| **`victory title`** (`apps/victory/src/title.rs`) | **works** | run against a real dump: 587 functions from 68 DLLs, grouped; 13 sealed archives listed, nothing opened |
+| **`victory title`** (`apps/victory/src/title.rs`) | **works** | run against a real dump: 587 functions from 68 DLLs, grouped; 13 archives listed, none opened |
 | **Loony docs** | done | goals, target, profiling, research, status |
 | **A native 1920x1080 profile** (`VICTORY_NATIVE_1080P=1`) | **works** | the display-profile tests run the patch against the real retail executable, and `victory run` (no `--execute`) prints `display 1920x1080 SDR, scene 1920x1080`, maps the patched image and binds 587 imports with 0 missing (below) |
 | **`scripts/play-loony.ps1`** | **works** | the base's own prepare steps, plus 1080p native, 60 fps pacing, marks on, no upscaler by default |
@@ -142,7 +163,7 @@ The specification is now measured, not assumed — see
    `Set64BitMortonCodes`, and `D3D12XBOX_XDXR_STREAM_DESC` (its layout,
    unmeasured).
 4. **The static world's structures**: the console node format decoded from the
-   title's sealed archives, emitting the geometry the nodes carry.
+   title's `pack\*_bvh4` archives, emitting the geometry the nodes carry.
 
 Only after 2 and 4 does the measurement exist that says whether the RT cores are
 faster than the translated-shader path foxhound runs today — and the per-frame

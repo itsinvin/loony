@@ -70,9 +70,11 @@ The goal is no longer "decode the console's ray-tracing data" as a single
 monster task. It is:
 
 1. **The static world's structures** — pre-built in the title's data, in the
-   console's node format, inside sealed archives. A decoder that walks those
-   nodes and emits the geometry they carry. This part *is* the node-format work
-   the family describes.
+   console's node format, inside the dump's `pack\*_bvh4` archives (7.73 GB in
+   `core_bvh4` alone). A decoder that walks those nodes and emits the geometry
+   they carry. This part *is* the node-format work the family describes —
+   and whether those archives are readable by this fork is not yet measured: the
+   scanner skipped them for size.
 2. **The dynamic structures** — built every frame by `XboxBvhBuilder` through
    the standard build description, plus the console's batched and rehydrate
    extensions. This part is *translation of the extensions*, not decoding.

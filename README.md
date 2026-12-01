@@ -20,7 +20,7 @@ as a fork, with its full history, and tuned for the one title here.*
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/tests-1173%2C%200%20failures-brightgreen?style=flat-square" alt="1173 tests, 0 failures" />
+  <img src="https://img.shields.io/badge/tests-1175%2C%200%20failures-brightgreen?style=flat-square" alt="1175 tests, 0 failures" />
   <img src="https://img.shields.io/badge/warnings-zero-brightgreen?style=flat-square" alt="zero warnings" />
   <img src="https://img.shields.io/badge/target-GTA%20VI%201.0.2.1-blue?style=flat-square" alt="GTA VI 1.0.2.1" />
   <img src="https://img.shields.io/badge/imports-68%20modules%2C%20587%20functions-informational?style=flat-square" alt="68 modules, 587 functions" />
@@ -124,7 +124,7 @@ Built here, on top of the fork, measured on this project's machine:
 | Addition | What it does |
 |---|---|
 | **PIX + Nsight marker events** (`crates/victory-gpu/src/markers.rs`) | The layer names its own work on the card's timeline: the title's frame work at each submission (with how many of the title's calls it carries), and ranges over the lists the layer records itself — copies, uploads, state preludes, in-place conversions. Off by default: `VICTORY_MARKS=1`. foxhound has a full CPU timeline (the Chrome trace) but **no marker events**, so a capture of it was an undifferentiated block of work. |
-| **`victory title`** (`apps/victory/src/title.rs`) | Reads the real dump's own headers: identity, PE layout, the 68 imported modules grouped by what they are, the sealed archives. Built on the fork's own PE parser and config; no game files, nothing decrypted. |
+| **`victory title`** (`apps/victory/src/title.rs`) | Reads the real dump's own headers: identity, PE layout, the 68 imported modules grouped by what they are, the archives beside it. Built on the fork's own PE parser and config; no game files, nothing decrypted. |
 | **A native 1920x1080 output** (`VICTORY_NATIVE_1080P=1`) | The base could make a 1440p or ultrawide output, and a 1080p *scene* scaled up to 1440p — never a 1080p *output*, because its runner overrode the output size. This profile patches the same four fields for 1920x1080 with a temporal scale of 1.0, so nothing is upscaled. Verified against the real retail executable, and `victory run` with it prints `display 1920x1080 SDR, scene 1920x1080` and binds all 587 imports. |
 | **Loony docs** | goals, target facts, profiling plan, research — see [Documentation](#documentation) |
 | **`scripts/play-loony.ps1`** | One command for the goal-5 settings: 1080p native, 60 fps pacing, marks on |
@@ -147,7 +147,7 @@ Read out of a real dump by this fork's own code (`victory title`), on 2026-11-30
 | Console input | `GameInput.dll`, `XCRDAPI.dll` |
 | Console system / audio | `xmem.dll`, `AcpHal.dll`, `xapu.dll`, `Bink2Scarlett.dll`, `libHttpClient.GDK.dll` |
 | Still unidentified | `chad.dll` (5 functions) — kept as an open question |
-| Archives | 13 × `.rpf` / `.xvd`, sealed. Nothing here decrypts or unpacks them |
+| Archives | 13 x `.rpf` / `.xvd` containers, including `shaders.rpf` (readable: 26,503 shader containers) and the `pack\*_bvh4` archives holding the ray-tracing data |
 
 `XboxBvhBuilder.dll` is the one goal 4 is about: it is the console's
 **ray-tracing structure builder**, and its structures ship pre-built in the
