@@ -89,33 +89,40 @@ with a guess.
 An estimate of light is not ray tracing, and it does not get faster when the card
 has RT cores sitting idle.
 
-**Why the RT-core path is possible**, against foxhound's own conclusion that it is
-not practical — see [fork-ray-tracing.md](fork-ray-tracing.md) for the detail:
+**Why the RT-core path is possible** — measured, against foxhound's own
+conclusion that it is not practical, see
+[loony-raytracing.md](loony-raytracing.md) for the full reading:
 
-- The static world's acceleration structures **ship pre-built in the title's own
-  data**, in the console GPU's native node format: 64-byte box nodes with four
-  children and 16-bit float bounds, 128-byte box nodes with 32-bit float bounds,
-  triangle nodes, instance nodes. Triangle nodes carry the triangles.
-- The builder programs from `XboxBvhBuilder.dll` (52 compute programs) build and
-  refit the *dynamic* structures on the GPU every frame, over geometry the title
-  describes to them.
-- Only the per-node test is hardware on the console
-  (`image_bvh64_intersect_ray`); the traversal loops live in the title's own
-  programs.
+- `XboxBvhBuilder.dll` is a real file in the dump, already bound by this fork,
+  and it **speaks standard D3D12**: it takes `ID3D12Device11` and
+  `ID3D12GraphicsCommandList4/6/8`, and its exports include
+  `BuildRaytracingAccelerationStructure(const D3D12_BUILD_RAYTRACING_ACCELERATION_STRUCTURE_DESC*)`,
+  `GetRaytracingAccelerationStructurePrebuildInfo` and
+  `CopyRaytracingAccelerationStructure`. Those descriptions *contain the
+  geometry*: vertex and index buffers, or procedural AABBs.
+- foxhound's reading is that DXR is impractical because "the layer would have to
+  know the geometry behind structures the title never describes to it". The
+  measured facts say the geometry is described: in a standard D3D12 build
+  description.
+- The static world's structures that ship pre-built in the console's node format
+  are the other half, and they are inside sealed archives.
 
-foxhound's reading is that DXR is impractical because "the layer would have to
-know the geometry behind structures the title never describes to it". The measured
-facts say otherwise for the static structures — the geometry is *inside* the
-nodes — and the dynamic case is the builder's own input. So the work is: decode
-the console node format, build D3D12 acceleration structures over the same
-geometry, and let the traversal be the card's, instead of translated shader code
-plus an emulated instruction.
+So the work splits in two, and only one of them is the node-format decoder the
+family describes:
+
+1. **The static structures** — decode the console's node format and emit the
+   geometry it carries.
+2. **The dynamic structures** — the builder's own standard build descriptions,
+   plus the console's extensions (`...Batched2X`, `Rehydrate...X`,
+   `Set64BitMortonCodes`), translated into host calls.
 
 **How it is met, in order:**
 
-1. Answer `d3d12_xs.dll` so the title's draws and dispatches reach D3D12.
-2. Answer `XboxBvhBuilder.dll` — read the geometry it is given and build D3D12
-   acceleration structures (`BuildRaytracingAccelerationStructure`) over it.
+1. `d3d12_xs.dll` is already answered; the title's draws and dispatches reach
+   D3D12 today.
+2. `XboxBvhBuilder.dll` is already bound — the next step is to put the host's
+   own `BuildRaytracingAccelerationStructure` behind its 4 standard exports, so
+   the RT cores do the building.
 3. Report what was built: how many structures, how many instances, how much
    memory, and what it cost to build them. A ray-tracing pass that costs more
    than it saves is measured and then turned off, not left running.

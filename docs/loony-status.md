@@ -127,27 +127,34 @@ to-be-seen rather than proven.
 
 ## What goal 4 needs, in order
 
-1. A capture of the title running with `VICTORY_BVH_BUILDER=1`, on this fork's
-   reference machine, with the marks on: what the builder is asked to build, and
-   when. That is the specification for the decoder, and it does not exist yet.
-2. The console BVH node format read from the title's data — the static structures
-   ship pre-built, so the geometry is inside the nodes to decode.
-3. `XboxBvhBuilder.dll`'s 7 imports bound, and the geometry it is handed recorded
-   rather than discarded.
-4. D3D12 acceleration structures built over that geometry
-   (`BuildRaytracingAccelerationStructure`), with the cost per frame reported.
+The specification is now measured, not assumed — see
+[loony-raytracing.md](loony-raytracing.md):
 
-Only after step 4 does the measurement exist that says whether the RT cores are
-faster than the translated-shader path foxhound runs today.
+1. A capture of the title running with `VICTORY_BVH_BUILDER=1`, on this fork's
+   reference machine, with the marks on: how many structures are asked for, how
+   often, and what it costs. That is the whole of the missing measurement.
+2. The host's own `BuildRaytracingAccelerationStructure` behind
+   `XboxBvhBuilder`'s four standard exports, so the RT cores build the dynamic
+   structures the title already describes in a standard D3D12 build description.
+3. The console's extensions translated: `...Batched2X` (batched builds),
+   `Rehydrate...X` (rebuilds from serialised data), `Set64BitMortonCodes`
+   (build order), and `D3D12XBOX_XDXR_STREAM_DESC` (its layout, unmeasured).
+4. The static world's structures: the console node format decoded from the
+   title's sealed archives, emitting the geometry the nodes carry.
+
+Only after step 2 and 4 does the measurement exist that says whether the RT cores
+are faster than the translated-shader path foxhound runs today — and the per-frame
+cost of the builder already exists as a number to beat (foxhound: ~40 ms/frame).
 
 ## The order the rest comes in
 
 1. **A capture with the marks on**, on the reference machine: the first
    measurement this fork can take that the base could not. (Nothing to build.)
 2. **The 1080p native profile** — small, self-contained, and it makes goal 5
-   measurable at all.
+   measurable at all. (**Done**: `VICTORY_NATIVE_1080P=1`.)
 3. **Per-slot input logging** — goal 1's measurement, a day's work.
-4. **The ray-tracing decoder** — goal 4, the large one.
+4. **The ray-tracing work** — goal 4, the large one, now with a specification:
+   the static structures' node format, and the builder's extensions.
 5. **Frame-time work** to close goal 5, using 1-4's measurements.
 
 Each step lands with its own measurement in the table above, or it does not land.

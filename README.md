@@ -105,10 +105,17 @@ title's ray tracing *off*: foxhound ships `VICTORY_AMBIENT` (an estimate of the
 indirect light, for next to nothing) and `VICTORY_BVH_BUILDER=1` (the title's own
 builder, run as translated shaders with the one hardware instruction emulated —
 about 40 ms more of the card a frame). An estimate is not ray tracing, and it
-does not get faster when a card's RT cores are sitting idle. See
-[docs/fork-ray-tracing.md](docs/fork-ray-tracing.md) for what the title actually
-sends, and [docs/loony-research.md](docs/loony-research.md) for why the RT-core
-path is possible even though foxhound measured it as impractical.
+does not get faster when a card's RT cores are sitting idle.
+
+And the thing that was always assumed to be the blocker is not: measured from the
+dump, `XboxBvhBuilder.dll` is a real file that **speaks standard D3D12** — it
+takes an `ID3D12Device11` and `ID3D12GraphicsCommandList4/6/8`, and its exports
+are `BuildRaytracingAccelerationStructure`,
+`GetRaytracingAccelerationStructurePrebuildInfo`,
+`CopyRaytracingAccelerationStructure` and friends, which take descriptions that
+**contain the geometry**. This fork already binds it with nothing missing. See
+[docs/loony-raytracing.md](docs/loony-raytracing.md) for the whole specification
+and what is left to measure.
 
 ## What Loony adds to foxhound
 
@@ -250,6 +257,7 @@ Microsoft/Xbox, NVIDIA or AMD.
 | [docs/loony-target.md](docs/loony-target.md) | the title's measured facts: identity, PE layout, imports, archives |
 | [docs/loony-profiling.md](docs/loony-profiling.md) | how to use PIX, Nsight and VTune on this tree, and what to look for |
 | [docs/loony-research.md](docs/loony-research.md) | what the family reports, where the field is, and why this fork exists |
+| [docs/loony-raytracing.md](docs/loony-raytracing.md) | goal 4's specification, measured from the dump: what the builder is asked for |
 | [docs/loony-status.md](docs/loony-status.md) | what is the base's, what this fork added, and the order the rest comes in |
 | [docs/README-foxhound.md](docs/README-foxhound.md) | foxhound's own README, kept verbatim |
 | [docs/architecture.md](docs/architecture.md) | foxhound's architecture |

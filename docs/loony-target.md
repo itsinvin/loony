@@ -63,6 +63,27 @@ console image whose calling conventions and exception model differ from a PC
 build's. `victory inspect game_scarlett_master.exe --imports` prints every one of
 the 587 slots.
 
+## Which of these are files, and which the layer answers
+
+The 68 modules are what the title *asks for*. Only some of them ship in the
+folder beside the executable:
+
+| Ships in the dump | Answered by the layer (no file there) |
+|---|---|
+| `XboxBvhBuilder.dll` | `d3d12_xs.dll` |
+| `Bink2Scarlett.dll` | `xmem.dll` |
+| `amd_fidelityfx_loader_xbox.dll` | `AcpHal.dll` |
+| `libHttpClient.GDK.dll` | `xapu.dll` |
+| | `xg_xs.dll` |
+| | `GameInput.dll` |
+| | `XCRDAPI.dll` |
+| | `chad.dll` |
+
+Asking for one of the right-hand column by path finds nothing to read:
+`victory inspect d3d12_xs.dll` fails with "the system cannot find the file".
+The census's "hle" column is what answers each one, and the run binds
+`xboxbvhbuilder.dll` with 9 hle and 48 host, nothing missing.
+
 ## The 68 imports, grouped by what they are
 
 `victory title` prints this itself, because the grouping is the plan:
@@ -85,7 +106,8 @@ Three of these decide whether this project is interesting:
   call `d3d12.dll`; it calls this. Every draw, every descriptor heap and every
   ray-tracing dispatch goes through it.
 - **`XboxBvhBuilder.dll` (7 functions)** — the console's ray-tracing structure
-  builder, and goal 4 lives here.
+  builder, and goal 4 lives here. It speaks standard D3D12, which is the whole
+  specification: see [loony-raytracing.md](loony-raytracing.md).
 - **`GameInput.dll`** — the console's input, a different model from XInput, and
   where the keyboard/mouse prompts of goals 1-3 come from.
 

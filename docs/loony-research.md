@@ -51,8 +51,9 @@ foxhound is the best-measured build of the lot.
 ## What this fork does differently
 
 1. **Ray tracing is real, not estimated.** The whole reason for it. See
-   [loony-goals.md](loony-goals.md) goal 4 for what the title actually sends and
-   why the RT-core path is possible where foxhound measured it impractical.
+   [loony-raytracing.md](loony-raytracing.md): `XboxBvhBuilder.dll` speaks
+   standard D3D12, so the builder is already asking for the host's own
+   acceleration-structure calls — the geometry is *described*, not hidden.
 2. **Native 1080p60, no upscaler required.** Frame generation and DLSS may exist;
    they are never a prerequisite for the target.
 3. **A capture tool can see the layer.** `VICTORY_MARKS=1` puts this fork's work
@@ -63,10 +64,17 @@ foxhound is the best-measured build of the lot.
 
 ## Open questions that need the title running
 
-- What does `chad.dll` (5 imported functions) actually provide?
+- What does `chad.dll` (5 imported functions) actually provide? Its 5 functions
+  are answered by the layer; nobody has named them yet.
 - How large are the ray-tracing structures the console builds for the opening
-  scene, and how often are they rebuilt? (The decoder starts here.)
-- What do `d3d12_xs.dll`'s three entry points do — a thin forwarder to the OS's
+  scene, how many are rebuilt per frame, and what does it cost? (The decoder
+  starts here.)
+- What do `d3d12_xs.dll`'s three entry points — a thin forwarder to the OS's
   D3D12, or a real translation surface?
+- What is in `D3D12XBOX_XDXR_STREAM_DESC`, the console descriptor the prebuild
+  call takes?
+- Which of `XboxBvhBuilder`'s four "X" extensions are actually used in a run:
+  the batched build, the rehydrate paths, the Morton-code order, or the
+  validation entry points?
 
 Each of these is a measurement to take, not a question to debate.
