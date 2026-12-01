@@ -1,7 +1,5 @@
 <div align="center">
 
-<img src="docs/logo.svg" alt="LOONY" width="120" />
-
 # LOONY
 
 **Grand Theft Auto VI on Windows, at 1080p60 native with no stutters.**
