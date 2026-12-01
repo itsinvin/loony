@@ -11,6 +11,7 @@ mod inspect;
 mod replay;
 mod run;
 mod shader;
+mod title;
 mod translate;
 #[cfg(windows)]
 mod warm;
@@ -160,6 +161,14 @@ enum Command {
     /// this program: Windows 10 needs it (see agility.rs).
     #[cfg(windows)]
     GetD3d12,
+    /// The title this fork is for, in facts: identity, the executable's headers,
+    /// what its imports are for, and the sealed archives beside it. Nothing is
+    /// run and nothing is decrypted.
+    Title {
+        /// The dump's folder. Default: the configured game directory.
+        #[arg(long)]
+        dir: Option<PathBuf>,
+    },
     /// Check NVIDIA Streamline, DLSS and DLSS Frame Generation on this PC
     /// without the title (`VICTORY_STREAMLINE_DIR`, `VICTORY_DLSS_MODE`,
     /// `VICTORY_DLSS_PRESET`): what loads and what this GPU supports; with
@@ -261,6 +270,7 @@ fn main() -> Result<()> {
         Command::Config => show_config(),
         #[cfg(windows)]
         Command::GetD3d12 => agility::get_d3d12(),
+        Command::Title { dir } => title::run(dir),
         #[cfg(windows)]
         Command::UpscalerCheck { output, device, present } => {
             let size = output

@@ -300,7 +300,10 @@ pub(crate) fn mapped(device: &ID3D12Device) -> windows::core::Result<()> {
             })?;
             let allocator: ID3D12CommandAllocator = device.CreateCommandAllocator(D3D12_COMMAND_LIST_TYPE_COPY)?;
             let list: ID3D12GraphicsCommandList = device.CreateCommandList(0, D3D12_COMMAND_LIST_TYPE_COPY, &allocator, None)?;
-            list.CopyBufferRegion(&to, 0, &from, 0, 16);
+            {
+                let _marks = crate::markers::Zone::new(&list, "host mapped copy");
+                list.CopyBufferRegion(&to, 0, &from, 0, 16);
+            }
             list.Close()?;
             *aside = Some(Aside {
                 queue,
@@ -7789,6 +7792,12 @@ impl HostList {
                 self.list.ResolveQueryData(heap, D3D12_QUERY_TYPE_TIMESTAMP, 0, count + 1, back, 0);
             }
         }
+        // Where a capture tool sees the submission land: on the card's timeline, named
+        // with what it carries. Marks are off unless asked for (crate::markers).
+        if crate::markers::asked() {
+            let name = format!("the title's work: {} calls", self.title_calls());
+            crate::markers::mark(&self.list, &name);
+        }
         // SAFETY: our list.
         if let Err(e) = unsafe { self.list.Close() } {
             fail(format_args!(
@@ -8396,6 +8405,8 @@ impl HostList {
         // SAFETY: the prelude is not executing (every submission is waited
         // for); the textures are live.
         let recorded = unsafe {
+            // The layer's own work on the card, as a range a capture names.
+            let _marks = crate::markers::Zone::new(list, "state prelude: barriers, copies, uploads");
             allocator.Reset().and_then(|()| {
                 list.Reset(allocator, None)?;
                 if !aliasing.is_empty() {

@@ -703,6 +703,7 @@ impl Rig {
         unsafe {
             self.allocator.Reset()?;
             self.list.Reset(&self.allocator, None)?;
+            let _marks = crate::markers::Zone::new(&self.list, "in-place texture work");
             record(&self.list);
             self.list.Close()?;
             self.queue.ExecuteCommandLists(&[Some(self.list.cast()?)]);
