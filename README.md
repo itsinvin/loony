@@ -22,7 +22,7 @@ as a fork, with its full history, and tuned for the one title here.*
 </p>
 
 <p>
-  <img src="https://img.shields.io/badge/tests-1119%20passing-brightgreen?style=flat-square" alt="tests passing" />
+  <img src="https://img.shields.io/badge/tests-1173%2C%200%20failures-brightgreen?style=flat-square" alt="1173 tests, 0 failures" />
   <img src="https://img.shields.io/badge/warnings-zero-brightgreen?style=flat-square" alt="zero warnings" />
   <img src="https://img.shields.io/badge/target-GTA%20VI%201.0.2.1-blue?style=flat-square" alt="GTA VI 1.0.2.1" />
   <img src="https://img.shields.io/badge/imports-68%20modules%2C%20587%20functions-informational?style=flat-square" alt="68 modules, 587 functions" />
