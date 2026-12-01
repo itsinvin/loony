@@ -153,9 +153,11 @@ archive is readable, the rest was not measured, and nothing decrypts anything.
 
 **And the container format itself is not encrypted.** The first 32 bytes of
 `shaders.rpf`, `core_bvh4.rpf` and `levels.rpf` share the same magic
-(`39 46 50 52`, `9FPR`), the same bytes 24 to 31, and differ only in 8 bytes at
-offset 16 — a per-archive identifier, not a key. What blocks reading one is not
-decryption but that this fork has no RPF9 reader at all. See
+(`39 46 50 52`, `9FPR`) and the same trailing bytes; entries are zlib-compressed
+(1,363 `78 9c` headers in the first 32 MB of `shaders.rpf`, two of which inflate
+cleanly, one of them to data with path-like strings). What blocks reading one is
+not a key, it is that this fork has no RPF9 reader — and its asset policy says it
+does not unpack archives. Both facts, and the decision that follows, are in
 [loony-raytracing.md](loony-raytracing.md).
 
 **And the ray-tracing data has its own archives.** The dump has a `pack\` folder
@@ -166,9 +168,7 @@ pack\core_bvh4\core_bvh4.rpf                     7.73 GB
 pack\story000_bvh4\...   pack\shared_minigame000_bvh4\...
 ```
 
-That is goal 4's static half. Whether its entries are compressed, and how the
-table of contents is laid out, are not yet measured: the shader scanner skipped
-the file for size (its limit is 2 GiB), so it was never tried.
+That is goal 4's static half, and an RPF9 reader is what stands in front of it.
 
 ## Why the work is ordered the way it is
 

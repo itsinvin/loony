@@ -87,8 +87,10 @@ and a PIX/Nsight capture, recording what the builder is asked to build and when.
 ## The container the BVH data sits in
 
 The family's note is that the title's data is in sealed, encrypted archives, so
-the static structures were out of reach. The first 32 bytes of three of the
-dump's archives say otherwise:
+the static structures were out of reach. Three measurements of the dump's own
+archives say the container is not encrypted:
+
+**1. The headers are plain.** The first 32 bytes of three archives:
 
 ```
 shaders.rpf     39 46 50 52 40 86 00 00 20 86 00 00 a0 00 00 00  f9 e3 31 0d 67 3e b3 ef  00 7a 04 00 50 01 00 00
@@ -96,24 +98,41 @@ core_bvh4.rpf   39 46 50 52 00 fe 00 00 c0 cb 00 00 f0 1b 01 00  1c b3 7f ff f0 
 levels.rpf      39 46 50 52 70 b0 01 00 40 5f 01 00 e0 d2 01 00  90 0e 68 e1 c6 7a a2 18  00 7a 04 00 50 01 00 00
 ```
 
-- `39 46 50 52` is `9FPR`, the same magic in every one of them: a plain container
-  header, not an encrypted blob.
-- Bytes 24 to 31 are identical in all three (`00 7a 04 00 50 01 00 00`): the same
-  trailing structure in the same layout.
-- The only per-archive difference in those 32 bytes is the 8 bytes at offset 16 —
-  which is what a per-archive identifier or checksum looks like, not a key.
-- And the contents are in the clear somewhere in the format: a raw scan of
-  `shaders.rpf` finds 26,503 shader containers without any decompression step.
+`39 46 50 52` is `9FPR` in all three; bytes 24 to 31 are identical
+(`00 7a 04 00 50 01 00 00`); the only per-archive difference is 8 bytes at
+offset 16, which is what an identifier or a checksum looks like, not a key.
 
-So the container format is not the blocker for goal 4's static half. What is
-missing is someone parsing RPF9's table of contents — which this fork has no
-reader for at all (nothing in the tree names `9FPR` or RPF) — and then the BVH
-node format itself. Neither is decryption.
+**2. Entries are zlib-compressed, and the fork already has the codec.** In the
+first 32 MB of `shaders.rpf` there are no shader containers and **1,363
+zlib stream headers** (`78 9c`). Two of those streams inflate cleanly with .NET's
+deflate: at file offset 229,385 (588 bytes) and 261,000 (1,921 bytes).
 
-**Not measured:** which entries in `core_bvh4.rpf` are compressed, how the TOC is
-laid out past the header, and what the compression is. The shader scanner skipped
-the file for size (its limit is 2 GiB), so it was never tried. The next step is a
-reader, and the first question a reader answers is the TOC's layout.
+**3. The inflated data carries names.** The 1,921-byte stream's text has long
+runs of ASCII with repeated path fragments (`nrgK`, `nr`, and a long stretch of
+printable characters). A zlib stream of 1,921 bytes decompressing to something
+with repeated path-like strings is what a table of contents looks like.
+
+So: **RPF9 is a compressed container, not an encrypted one**, and reading it needs
+a deflate — which this fork already depends on (`zlib-rs`) — not a key.
+
+**Where this stops, and why.** This fork's asset policy
+([asset-policy.md](asset-policy.md)) says it does not unpack the title's
+archives. That policy was written on the assumption that they were sealed, and
+this measurement says the assumption was wrong for at least the container part.
+The two questions are for the owner, not for an agent:
+
+1. **Is an RPF9 reader in scope?** It unlocks goal 4's static half (the BVH data),
+   and also textures and level data, so it is a bigger decision than one goal.
+2. **If it is**, the format work is bounded: parse the 32-byte header, find and
+   inflate the TOC (the streams above), walk the entries, then decode the console
+   BVH node format over the geometry the entries carry. Nothing in that list is
+   decryption.
+
+**Not measured:** the TOC's layout past the first inflated stream, how the 32-byte
+header's counts map onto it, which entries in `core_bvh4.rpf` are compressed, and
+the BVH node format itself. The shader scanner skipped `core_bvh4.rpf` for size
+(its limit is 2 GiB), so the archive's own contents have never been read by this
+fork's tools.
 
 ## What is measured here, and what is not
 
