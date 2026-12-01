@@ -41,6 +41,8 @@ for bragging.
 | `VICTORY_TIMELINE=<file>` | a Chrome trace / Perf trace of a few frames, with every span, wait and wake-up, and the card's submission begin/end |
 | `VICTORY_CAPTURE=<folder>` | every presented frame whose number is a power of two, as a PNG |
 | `VICTORY_FRAME_INTERVAL_MS=16.667` | pace at 60 a second instead of the title's own 30 |
+| `VICTORY_PAD_LOG=1` | log which host path answered each pad slot, and when the keyboard's stand-in pad takes over |
+| `VICTORY_NATIVE_1080P=1` | the native 1920x1080 output profile (this fork's) |
 | `VICTORY_BVH_BUILDER=1` | the title's own ray tracing (goal 4's before state), for the cost comparison |
 | `VICTORY_AMBIENT` / `VICTORY_AMBIENT_SPECULAR` | the light estimate the rest of the family ships |
 

@@ -24,10 +24,16 @@ and a keyboard-driven stand-in gamepad when no pad is connected. A poll thread
 turns host state into readings and runs connect/disconnect callbacks, which is
 what the title expects.
 
-**What this fork adds:** a per-slot log, so "my controller does not work" is
-answerable — which pad slot was taken by which path, and what each button sent
-before the game stopped responding. That is the same trick VIctory-Turing uses
-(`VICTORY_GAMEPAD_LOG=1`), and it is the missing piece, not a rewrite.
+**What this fork adds:** a per-slot log (`VICTORY_PAD_LOG=1`), so "my controller
+does not work" is answerable — which path answered each slot (`xinput`, `hid` or
+`none`) and when it changed, plus a line when the keyboard's stand-in pad takes
+over. That is the same trick VIctory-Turing uses (`VICTORY_GAMEPAD_LOG=1`), and
+what it adds; the base's answer of the API itself stays.
+
+**Measured by** (once a controller is attached): `VICTORY_PAD_LOG=1`, then the log
+lines naming the slot each pad landed in. The lines themselves are unit-tested;
+what they report for a real pad is not measured, because there is no controller on
+the development machine.
 
 ---
 

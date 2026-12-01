@@ -61,6 +61,53 @@ const FALLBACK: usize = PADS;
 const KEYBOARD: usize = PADS + 1;
 const DEVICES: usize = PADS + 2;
 
+/// Which host path answered a pad slot, when asked
+/// (`VICTORY_PAD_LOG=1`). A layer that takes the title's pad over either feeds
+/// it or starves it, and from outside the two look the same: "my controller does
+/// not work" is otherwise unanswerable, because nobody can say which slot each
+/// pad landed in or that the keyboard was driving the stand-in instead.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+enum Answer {
+    XInput,
+    Hid,
+    #[default]
+    None,
+}
+
+/// Whether the pad log is wanted (`VICTORY_PAD_LOG=1`), read once. Off by
+/// default: a line per poll on a hot path is not something a frame pays for.
+fn pad_log_asked() -> bool {
+    static ASKED: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ASKED.get_or_init(|| std::env::var_os("VICTORY_PAD_LOG").is_some_and(|v| v != "0"))
+}
+
+impl Answer {
+    fn name(self) -> &'static str {
+        match self {
+            Answer::XInput => "xinput",
+            Answer::Hid => "hid",
+            Answer::None => "none",
+        }
+    }
+}
+
+/// The log line for a slot whose answering path changed, or none when it did
+/// not: a repeat says nothing new, and this is printed per poll.
+fn answer_changed(slot: usize, previous: Answer, next: Answer) -> Option<String> {
+    (previous != next)
+        .then(|| format!("pads: slot {slot}: {} -> {}", previous.name(), next.name()))
+}
+
+/// The log line for the keyboard's stand-in pad taking over, or handing back,
+/// its slot: none when it is already as asked.
+fn stand_in_changed(previous: bool, next: bool) -> Option<&'static str> {
+    match (previous, next) {
+        (false, true) => Some("pads: no pad answered: the keyboard drives the stand-in pad"),
+        (true, false) => Some("pads: a pad answered: the keyboard's stand-in pad is gone"),
+        _ => None,
+    }
+}
+
 /// Readings kept per device for next/previous lookups.
 const HISTORY: usize = 256;
 const POLL: Duration = Duration::from_millis(8);
@@ -533,6 +580,9 @@ struct Slot {
 
 struct State {
     slots: [Slot; DEVICES],
+    /// Whether the keyboard's stand-in pad was driving last poll, so a change
+    /// of it is worth a line ([`stand_in_changed`]).
+    stand_in: bool,
     callbacks: Vec<Registration>,
     /// Asynchronous enumerations, delivered by the next poll.
     pending: Vec<Event>,
@@ -582,6 +632,7 @@ impl Hub {
             one_pad,
             state: Mutex::new(State {
                 slots: Default::default(),
+                stand_in: false,
                 callbacks: Vec::new(),
                 pending: Vec::new(),
                 running: Vec::new(),
@@ -683,6 +734,12 @@ impl State {
         let any_pad = pads.iter().any(Option::is_some);
         for (slot, pad) in pads.into_iter().enumerate() {
             self.update(devices, slot, pad.map(Value::Pad), now, &mut events);
+        }
+        if let Some(line) = stand_in_changed(self.stand_in, !any_pad) {
+            if pad_log_asked() {
+                tracing::info!(target: "victory_hle::gameinput", "{line}");
+            }
+            self.stand_in = !any_pad;
         }
         let fallback = (!any_pad).then(|| Value::Pad(fallback_with(&keys, mouse, c)));
         self.update(devices, FALLBACK, fallback, now, &mut events);
@@ -1366,6 +1423,8 @@ mod host {
 
     #[derive(Default)]
     pub(super) struct Host {
+        /// Which path answered each slot last time, for the log.
+        answers: [Answer; PADS],
         empty_until: [Option<Instant>; PADS],
         /// The mouse's velocity (counts a second) and when it was last read.
         mouse: (f32, f32, Option<Instant>),
@@ -1376,8 +1435,31 @@ mod host {
     }
 
     impl Host {
+        /// Notes which path answered `slot` ([`Answer`]), logging a change when
+        /// the pad log is asked for.
+        fn note_answer(&mut self, slot: usize, answer: Answer) {
+            if !pad_log_asked() {
+                return;
+            }
+            let previous = self.answers[slot];
+            self.answers[slot] = answer;
+            if let Some(line) = answer_changed(slot, previous, answer) {
+                tracing::info!(target: "victory_hle::gameinput", "{line}");
+            }
+        }
+
         /// A Sony pad in `slot`, when XInput has none there and
         /// `VICTORY_HID_PADS` allows them.
+        /// The answer for a slot the HID path was just asked about, from what it left
+        /// in `hid_slot` (set only when a Sony pad answered there).
+        fn hid_answer(&self, slot: usize) -> Answer {
+            if self.hid_slot[slot] {
+                Answer::Hid
+            } else {
+                Answer::None
+            }
+        }
+
         fn hid_pad(&mut self, slot: usize) -> Option<PadState> {
             static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
             if !*ON.get_or_init(|| std::env::var_os("VICTORY_HID_PADS").is_none_or(|v| v != "0")) {
@@ -1399,16 +1481,21 @@ mod host {
     impl Source for Host {
         fn pad(&mut self, slot: usize) -> Option<PadState> {
             if self.empty_until[slot].is_some_and(|until| Instant::now() < until) {
-                return self.hid_pad(slot);
+                let pad = self.hid_pad(slot);
+                self.note_answer(slot, self.hid_answer(slot));
+                return pad;
             }
             let mut state = XINPUT_STATE::default();
             // SAFETY: room for the state.
             if unsafe { XInputGetState(slot as u32, &mut state) } != 0 {
                 self.empty_until[slot] = Some(Instant::now() + EMPTY_SLOT_RECHECK);
-                return self.hid_pad(slot);
+                let pad = self.hid_pad(slot);
+                self.note_answer(slot, self.hid_answer(slot));
+                return pad;
             }
             self.empty_until[slot] = None;
             self.hid_slot[slot] = false;
+            self.note_answer(slot, Answer::XInput);
             #[allow(unused_mut)]
             let mut pad = convert(&state.Gamepad);
             // The scripted keys (`VICTORY_KEYS`) also press the first
@@ -1674,6 +1761,34 @@ mod tests {
     use crate::HostPolicy;
     use victory_loader::Provenance;
     use victory_pe::ImportSymbol;
+
+    #[test]
+    fn a_changed_answer_is_logged_and_a_repeat_is_not() {
+        // The same answer twice says nothing new: this is printed per poll.
+        assert_eq!(answer_changed(1, Answer::XInput, Answer::XInput), None);
+        assert_eq!(answer_changed(0, Answer::None, Answer::None), None);
+
+        let took = answer_changed(1, Answer::None, Answer::Hid).expect("a change");
+        assert!(took.contains("slot 1") && took.contains("none") && took.contains("hid"), "{took}");
+
+        // A pad that vanishes names where it was, so a slot going quiet is
+        // visible rather than only a slot going busy.
+        let left = answer_changed(2, Answer::XInput, Answer::None).expect("a change");
+        assert!(left.contains("slot 2") && left.contains("xinput") && left.contains("none"), "{left}");
+    }
+
+    #[test]
+    fn the_stand_ins_taking_over_is_logged_once_each_way() {
+        assert_eq!(stand_in_changed(false, false), None);
+        assert_eq!(stand_in_changed(true, true), None);
+
+        let took = stand_in_changed(false, true).expect("a change");
+        assert!(took.contains("no pad answered"), "{took}");
+        assert!(took.contains("keyboard"), "{took}");
+
+        let left = stand_in_changed(true, false).expect("a change");
+        assert!(left.contains("stand-in pad is gone"), "{left}");
+    }
 
     #[derive(Default)]
     struct FakeHost {

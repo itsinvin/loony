@@ -29,7 +29,7 @@ foxhound's own measured result, on an RTX 4070 SUPER: median 33.3 ms (30 fps) ov
 | **Loony docs** | done | goals, target, profiling, research, status |
 | **A native 1920x1080 profile** (`VICTORY_NATIVE_1080P=1`) | **works** | the display-profile tests run the patch against the real retail executable, and `victory run` (no `--execute`) prints `display 1920x1080 SDR, scene 1920x1080`, maps the patched image and binds 587 imports with 0 missing (below) |
 | **`scripts/play-loony.ps1`** | **works** | the base's own prepare steps, plus 1080p native, 60 fps pacing, marks on, no upscaler by default |
-| Per-slot input logging (goal 1's measurement) | **not started** | the input layer itself is in the base; the log is not |
+| **Per-slot input logging** (`VICTORY_PAD_LOG=1`) | **works** | logs which path answered each slot (`xinput` / `hid` / `none`) when it changes, and when the keyboard's stand-in pad takes over; the log lines are unit-tested |
 | The ray-tracing decoder (goal 4) | **not started** | the biggest piece; see below |
 
 ## The native 1080p profile
