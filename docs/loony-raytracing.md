@@ -87,8 +87,39 @@ and a PIX/Nsight capture, recording what the builder is asked to build and when.
 this fork already binds it with nothing missing, and that no ray-tracing API
 other than D3D12 is involved.
 
+**Measured also — and it changes the next step:** the layer's command-list table
+(`crates/victory-gpu/src/list.rs`, `list_table`, 160 slots) fills **64** of them.
+Every other slot, including anything at or after the `ID3D12GraphicsCommandList4`
+methods, is a `missing` entry that logs and returns `E_NOTIMPL`
+(`crates/victory-gpu/src/object.rs`):
+
+```
+WARN victory_gpu::object: method not implemented
+     object = "ID3D12GraphicsCommandList6", slot = 0x..., caller = XboxBvhBuilder.dll+0x...
+```
+
+That log names the *caller's module and offset*, which makes it the measurement
+that was assumed to be missing: **a run with `VICTORY_BVH_BUILDER=1` on a machine
+with the RAM for it will say, on the very first call, whether the title's builder
+asks the layer for `BuildRaytracingAccelerationStructure` at all.** Until then
+nobody knows, because the layer has never been asked.
+
+The implementation path follows from the same fact, and is not a research
+project:
+
+1. Fill the three `ID3D12GraphicsCommandList4` slots in `list_table`
+   (build, emit postbuild info, copy) with functions that read the console's
+   build description out of title memory and record the equivalent call on the
+   host's command list.
+2. The memory bridge: the description, and the geometry it points at, live at
+   console addresses. The layer already copies such data for its other paths
+   (`host::copy_mapped` and the mapped-memory probe used by the BVH trace).
+3. Then the console's own builder DLL builds acceleration structures **on the
+   RT cores**, because the host's D3D12 does the building, not translated shader
+   code.
+
 **Not measured:** the size and frequency of the structures, the batch counts, the
-console stream descriptor's layout, and what any of it costs per frame. All five
+console stream descriptor's layout, and what any of it costs per frame. All four
 need a run. This machine has 15.8 GB of RAM where the family's requirement is
 32 GB, so the run is not one it can do.
 

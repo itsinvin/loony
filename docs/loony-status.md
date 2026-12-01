@@ -130,20 +130,22 @@ to-be-seen rather than proven.
 The specification is now measured, not assumed — see
 [loony-raytracing.md](loony-raytracing.md):
 
-1. A capture of the title running with `VICTORY_BVH_BUILDER=1`, on this fork's
-   reference machine, with the marks on: how many structures are asked for, how
-   often, and what it costs. That is the whole of the missing measurement.
-2. The host's own `BuildRaytracingAccelerationStructure` behind
-   `XboxBvhBuilder`'s four standard exports, so the RT cores build the dynamic
-   structures the title already describes in a standard D3D12 build description.
-3. The console's extensions translated: `...Batched2X` (batched builds),
-   `Rehydrate...X` (rebuilds from serialised data), `Set64BitMortonCodes`
-   (build order), and `D3D12XBOX_XDXR_STREAM_DESC` (its layout, unmeasured).
-4. The static world's structures: the console node format decoded from the
+1. **Ask the title's builder what it calls.** A run with
+   `VICTORY_BVH_BUILDER=1` on a machine with the RAM for it. The layer's
+   command-list table fills 64 of its 160 slots and logs every other method with
+   the caller's module and offset, so the first call from `XboxBvhBuilder.dll`
+   says at once whether the RTAS path is used. Nothing to build.
+2. **Fill the three `ID3D12GraphicsCommandList4` slots** (build, emit postbuild
+   info, copy) in `list_table`, reading the console's build description out of
+   title memory — the same mapped-memory copies the BVH trace already does.
+3. **The console's extensions translated**: `...Batched2X`, `...Rehydrate...X`,
+   `Set64BitMortonCodes`, and `D3D12XBOX_XDXR_STREAM_DESC` (its layout,
+   unmeasured).
+4. **The static world's structures**: the console node format decoded from the
    title's sealed archives, emitting the geometry the nodes carry.
 
-Only after step 2 and 4 does the measurement exist that says whether the RT cores
-are faster than the translated-shader path foxhound runs today — and the per-frame
+Only after 2 and 4 does the measurement exist that says whether the RT cores are
+faster than the translated-shader path foxhound runs today — and the per-frame
 cost of the builder already exists as a number to beat (foxhound: ~40 ms/frame).
 
 ## The order the rest comes in
