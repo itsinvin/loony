@@ -8,12 +8,12 @@ Stated here so this fork's own additions are not mistaken for the base's:
 
 | Piece | State | Evidence |
 |---|---|---|
-| PE loader, and `d3d12_xs.dll`, `GameInput.dll`, `XCRDAPI.dll`, `xmem.dll`, `AcpHal.dll` … answered | **works** | the title runs: 587 imports bound, its own code runs |
+| PE loader, and `d3d12_xs.dll`, `GameInput.dll`, `XCRDAPI.dll`, `xmem.dll`, `AcpHal.dll` ... answered | **works** | `victory run` prepares, maps and binds the real title: 587 imports, 0 missing (below) |
 | Shader translation | **works**, and it has now been run on this title | `victory shaders <dump>` on the real dump: **25,765 shaders translated into the cache in 481 s**, of 25,985 found, with 220 that do not translate (below) |
 | Pipeline cache + warm-up | **works** | `victory warm`, `scripts\play-foxhound.ps1 -PrepareOnly` |
 | Frame pacing (including 60 instead of the title's 30) | **works** | `VICTORY_FRAME_INTERVAL_MS=16.667` |
 | Frame-time line: median, p95, p99, longest, over-50/over-100 counts | **works** | logged once a second |
-| CPU timeline (Chrome/Perfeto trace, spans, waits, GPU submission begin/end) | **works** | `VICTORY_TIMELINE=<file>`, diagnostics build |
+| CPU timeline (Chrome/Perfetto trace, spans, waits, GPU submission begin/end) | **works** | `VICTORY_TIMELINE=<file>`, diagnostics build |
 | PNG frame capture | **works** | `VICTORY_CAPTURE=<folder>`, diagnostics build |
 | DLSS SR + Frame Generation, FSR 3 | **works** | NVIDIA Streamline (`VICTORY_STREAMLINE_DIR`) / AMD folder |
 | Config, asset-policy enforcement, launcher script | **works** | `victory config`, `scripts\play-foxhound.ps1` |
