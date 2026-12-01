@@ -4,7 +4,8 @@
 # VICTORY_CONFIG selects a different config file.
 
 [paths]
-# Your own copy of the title.     env: VICTORY_GAME_DIR
+# Your own copy of the title. This fork is tuned for the Xbox Series X|S build
+# of GTA VI v1.0.2.1 (`victory title` prints what it found).     env: VICTORY_GAME_DIR
 game_dir = 'D:\victory-data\game'
 
 # Derived data. Default: %LOCALAPPDATA%\victory\cache.   env: VICTORY_CACHE_DIR
