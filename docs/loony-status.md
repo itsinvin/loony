@@ -27,10 +27,49 @@ foxhound's own measured result, on an RTX 4070 SUPER: median 33.3 ms (30 fps) ov
 | **PIX + Nsight marker events** (`crates/victory-gpu/src/markers.rs`) | **works** | unit tests pass; `VICTORY_MARKS=1` puts `the title's work: N calls` and the layer's own ranges on the card's timeline |
 | **`victory title`** (`apps/victory/src/title.rs`) | **works** | run against a real dump: 587 functions from 68 DLLs, grouped; 13 sealed archives listed, nothing opened |
 | **Loony docs** | done | goals, target, profiling, research, status |
-| **`scripts/play-loony.ps1`** | **works** | 1080p class output, 60 fps pacing, marks on, DLSS off by default |
+| **A native 1920x1080 profile** (`VICTORY_NATIVE_1080P=1`) | **works** | the display-profile tests run the patch against the real retail executable, and `victory run` (no `--execute`) prints `display 1920x1080 SDR, scene 1920x1080`, maps the patched image and binds 587 imports with 0 missing (below) |
+| **`scripts/play-loony.ps1`** | **works** | the base's own prepare steps, plus 1080p native, 60 fps pacing, marks on, no upscaler by default |
 | Per-slot input logging (goal 1's measurement) | **not started** | the input layer itself is in the base; the log is not |
-| 1080p *native* output profile | **not started** | the base has 1440 / 3440 / 4k / 1080-to-1440; a scene-and-output native 1920x1080 profile is a small, contained change to the profiles patch |
 | The ray-tracing decoder (goal 4) | **not started** | the biggest piece; see below |
+
+## The native 1080p profile
+
+The base could already make a 1440p output, an ultrawide one, and a 1920x1080
+*scene* scaled up to a 1440p output — but never a 1920x1080 *output*, because its
+runner overrode the output size to 1440p for every native profile. Goal 5 needs
+the whole output at 1080p with nothing upscaled, so the profile is this fork's:
+
+`VICTORY_NATIVE_1080P=1` patches the same four fields the base's profiles do —
+the SDR display mode, the scanout reservation, the temporal scene scale and the
+Settings viewport load — for a 1920x1080 output, with the scene at the whole
+output and a temporal scale of 1.0 (so the temporal pass has nothing to do).
+
+Every patched field is checked against the retail build's stock bytes first, as
+the base's own code does: another build is refused, not patched. The test at
+`apps/victory/src/native_1440p.rs::patches_the_retail_image_for_a_native_output`
+runs the patch against the **real retail executable** (named by
+`VICTORY_DISPLAY_PROFILE_TEST_IMAGE`), for all four profiles, and a negative
+control proves the bytes are really read: point that variable at any other
+program and the test fails with "a native output is only known for the retail
+build".
+
+Run against the real dump (2026-12-01, `victory run <exe> --console series-x`,
+without `--execute`, so the title is prepared, mapped and bound but not started):
+
+```
+build          unknown (b99f876b74d4a77f...)      the retail build, by hash
+display        1920x1080 SDR, scene 1920x1080     the profile, working
+image mapped   ...\images/native-1080p-sdr\victory-image-b99f876b74d4a77f.dll
+mapped at      0x7ffa4a760000 (preferred 0x140000000)
+title          7952987A, storage ... (2048 MB)
+title dll      xboxbvhbuilder.dll, amd_fidelityfx_loader_xbox.dll,
+               libhttpclient.gdk.dll, bink2scarlett.dll, ...
+bound          game_scarlett_master.exe: 94 hle, 421 host, 72 title, 0 missing
+not executing (pass --execute to start the title)
+```
+
+**587 imports, zero missing.** That is the whole title bound by the base's
+resolver, with this fork's output profile in place.
 
 Everything above "not started" is the fork's work; everything above "works" was
 already there, and is credited as such.

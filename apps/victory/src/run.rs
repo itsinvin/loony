@@ -48,7 +48,11 @@ fn check_cpu_features() -> Result<()> {
 /// retail build is named.
 fn changed_copy(exe: &Path) -> String {
     let len = std::fs::metadata(exe).map_or(0, |m| m.len());
-    let stem = exe.file_stem().and_then(|s| s.to_str()).unwrap_or_default().to_ascii_lowercase();
+    let stem = exe
+        .file_stem()
+        .and_then(|s| s.to_str())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
     let stock = exe
         .parent()
         .and_then(|dir| std::fs::read_dir(dir).ok())
@@ -58,10 +62,16 @@ fn changed_copy(exe: &Path) -> String {
         .map(|entry| entry.path())
         .filter(|p| {
             p.as_path() != exe
-                && p.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.to_ascii_lowercase().starts_with(&stem))
+                && p.file_name()
+                    .and_then(|n| n.to_str())
+                    .is_some_and(|n| n.to_ascii_lowercase().starts_with(&stem))
                 && std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.len() == len)
         })
-        .find(|p| std::fs::read(p).is_ok_and(|bytes| blake3::hash(&bytes).to_hex().as_str() == native_1440p::RETAIL_BUILD));
+        .find(|p| {
+            std::fs::read(p).is_ok_and(|bytes| {
+                blake3::hash(&bytes).to_hex().as_str() == native_1440p::RETAIL_BUILD
+            })
+        });
     match stock {
         Some(stock) => format!(
             "{} is not the unchanged retail executable: it was changed in place (for example by an FPS patch). The unchanged one is {}: copy it back over the changed one, or choose the 1080p class or DLSS off. (For more than 30 fps use the launcher's frame-rate setting.)",
@@ -77,7 +87,11 @@ fn changed_copy(exe: &Path) -> String {
 
 fn title_executable(given: &Path) -> Result<std::path::PathBuf> {
     if !given.is_dir() {
-        anyhow::ensure!(given.exists(), "{} does not exist: give the title's executable, or the folder it is in", given.display());
+        anyhow::ensure!(
+            given.exists(),
+            "{} does not exist: give the title's executable, or the folder it is in",
+            given.display()
+        );
         return Ok(given.to_path_buf());
     }
     let mut exes: Vec<std::path::PathBuf> = std::fs::read_dir(given)
@@ -87,7 +101,8 @@ fn title_executable(given: &Path) -> Result<std::path::PathBuf> {
         .collect();
     exes.sort();
     let game = |p: &std::path::PathBuf| {
-        p.file_name().is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().starts_with("game"))
+        p.file_name()
+            .is_some_and(|n| n.to_string_lossy().to_ascii_lowercase().starts_with("game"))
     };
     if exes.len() > 1 && exes.iter().filter(|p| game(p)).count() == 1 {
         exes.retain(game);
@@ -98,7 +113,11 @@ fn title_executable(given: &Path) -> Result<std::path::PathBuf> {
             "{} is a folder with no executable in it: give the title's executable, or the folder it is in",
             given.display()
         ),
-        _ => anyhow::bail!("{} is a folder with {} executables in it: give the title's own", given.display(), exes.len()),
+        _ => anyhow::bail!(
+            "{} is a folder with {} executables in it: give the title's own",
+            given.display(),
+            exes.len()
+        ),
     }
 }
 
@@ -132,14 +151,31 @@ pub fn run(
     let fsr_path = std::env::var_os("VICTORY_FSR_PATH").is_some_and(|v| v == "1");
     let upscaler = (available.dlss || available.framegen || fsr_path).then_some(asked.mode);
     if fsr_path && !asked.any() {
-        println!("upscaling      the title's own FidelityFX at the {} scale (VICTORY_FSR_PATH=1)", asked.mode.name());
+        println!(
+            "upscaling      the title's own FidelityFX at the {} scale (VICTORY_FSR_PATH=1)",
+            asked.mode.name()
+        );
     }
     if asked.any() {
         println!(
             "upscaling      DLSS {}, frame generation {}{}",
-            if available.dlss { "on" } else if asked.dlss { "asked, not available" } else { "off" },
-            if available.framegen { "on" } else if asked.framegen { "asked, not available" } else { "off" },
-            upscaler.map(|m| format!(", scene at the {} scale ({})", m.name(), m.scale())).unwrap_or_default()
+            if available.dlss {
+                "on"
+            } else if asked.dlss {
+                "asked, not available"
+            } else {
+                "off"
+            },
+            if available.framegen {
+                "on"
+            } else if asked.framegen {
+                "asked, not available"
+            } else {
+                "off"
+            },
+            upscaler
+                .map(|m| format!(", scene at the {} scale ({})", m.name(), m.scale()))
+                .unwrap_or_default()
         );
     }
     // A folder in place of the executable: the title's executable in it (reading a folder
@@ -154,49 +190,92 @@ pub fn run(
         None => println!("build          unknown ({hash})"),
     }
 
-    // A 1440p-tall output instead of the Series X's 4K one (`native_1440p`):
+    // A native output instead of the Series X's 4K one (`native_1440p`):
     // 2560x1440 (`VICTORY_NATIVE_1440P=1`, or `VICTORY_RENDER_1080P=1` for a
-    // 1920x1080 scene scaled to 1440p) or 3440x1440 (`VICTORY_NATIVE_ULTRAWIDE=1`).
-    // The patched image goes to a folder of its own, beside the stock one.
+    // 1920x1080 scene scaled to 1440p), 3440x1440 (`VICTORY_NATIVE_ULTRAWIDE=1`)
+    // or 1920x1080 (`VICTORY_NATIVE_1080P=1`, this fork's: the scene is the whole
+    // output, so nothing is scaled). The patched image goes to a folder of its
+    // own, beside the stock one.
     let render_1080p = std::env::var("VICTORY_RENDER_1080P").as_deref() == Ok("1");
     let ultrawide = std::env::var("VICTORY_NATIVE_ULTRAWIDE").as_deref() == Ok("1");
-    let native_1440p =
-        render_1080p || ultrawide || std::env::var("VICTORY_NATIVE_1440P").as_deref() == Ok("1");
+    // 1080p60 is the goal, so the 1080p profile is the one this fork tunes for.
+    let native_hd = std::env::var("VICTORY_NATIVE_1080P").as_deref() == Ok("1");
+    let native_1440p = render_1080p
+        || ultrawide
+        || native_hd
+        || std::env::var("VICTORY_NATIVE_1440P").as_deref() == Ok("1");
     let images = if native_1440p {
-        anyhow::ensure!(matches!(console, Console::SeriesX), "1440p output needs the Series X profile");
-        let width = if ultrawide { native_1440p::ULTRAWIDE_WIDTH } else { native_1440p::WIDTH };
+        anyhow::ensure!(
+            matches!(console, Console::SeriesX),
+            "a native output needs the Series X profile"
+        );
+        // The 1080p profile scales nothing, so `render_1080p` does not apply to it.
+        let (width, height) = if ultrawide {
+            (native_1440p::ULTRAWIDE_WIDTH, native_1440p::HEIGHT)
+        } else if native_hd {
+            (native_1440p::HD_WIDTH, native_1440p::HD_HEIGHT)
+        } else {
+            (native_1440p::WIDTH, native_1440p::HEIGHT)
+        };
         if upscaler.is_some() && render_1080p && !ultrawide {
-            println!("display        VICTORY_RENDER_1080P is left out: VICTORY_DLSS_MODE sets the scene's size");
+            println!(
+                "display        VICTORY_RENDER_1080P is left out: VICTORY_DLSS_MODE sets the scene's size"
+            );
         }
-        let (w, h) = native_1440p::prepare(&mut prepared, render_1080p && upscaler.is_none() && !ultrawide, width)
-            .map_err(|e| if victory_game::identify(&hash).is_some() { e } else { e.context(changed_copy(exe)) })?;
+        let (w, h) = native_1440p::prepare_at(
+            &mut prepared,
+            width,
+            height,
+            render_1080p && upscaler.is_none() && !ultrawide && !native_hd,
+        )
+        .map_err(|e| {
+            if victory_game::identify(&hash).is_some() {
+                e
+            } else {
+                e.context(changed_copy(exe))
+            }
+        })?;
         // SAFETY: nothing else runs yet; the title and the display mode list
         // read these later.
         unsafe {
-            std::env::set_var("VICTORY_DISPLAY_MODE", format!("{width}x{}", native_1440p::HEIGHT));
-            std::env::set_var("VICTORY_OUTPUT_SIZE", format!("{width}x{}", native_1440p::HEIGHT));
+            std::env::set_var("VICTORY_DISPLAY_MODE", format!("{width}x{height}"));
+            std::env::set_var("VICTORY_OUTPUT_SIZE", format!("{width}x{height}"));
+            // The frontend's viewport handling for a native output is the
+            // base's; a 1080p output needs it exactly as a 1440p one does.
             std::env::set_var("VICTORY_NATIVE_1440P", "1");
         }
         match upscaler.map(|mode| (mode, native_1440p::prepare_upscaler(&mut prepared, mode))) {
             Some((mode, Ok(()))) => {
-                let [rw, rh] = mode.render_size([width, native_1440p::HEIGHT]);
+                let [rw, rh] = mode.render_size([width, height]);
                 println!(
-                    "display        {width}x{} SDR, scene {rw}x{rh} through the title's FidelityFX path ({})",
-                    native_1440p::HEIGHT,
+                    "display        {width}x{height} SDR, scene {rw}x{rh} through the title's FidelityFX path ({})",
                     mode.name()
                 );
-                let profile = if ultrawide { "ultrawide" } else { "1440p" };
-                cfg.cache_subdir(&format!("images/native-{profile}-upscaler-{}-sdr", mode.name()))?
+                let profile = if ultrawide {
+                    "ultrawide"
+                } else if native_hd {
+                    "1080p"
+                } else {
+                    "1440p"
+                };
+                cfg.cache_subdir(&format!(
+                    "images/native-{profile}-upscaler-{}-sdr",
+                    mode.name()
+                ))?
             }
             other => {
                 if let Some((_, Err(e))) = other {
-                    println!("upscaling      the title's FidelityFX path was not patched in: {e:#}");
+                    println!(
+                        "upscaling      the title's FidelityFX path was not patched in: {e:#}"
+                    );
                 }
-                println!("display        {width}x{} SDR, scene {w}x{h}", native_1440p::HEIGHT);
+                println!("display        {width}x{height} SDR, scene {w}x{h}");
                 cfg.cache_subdir(if ultrawide {
                     "images/native-ultrawide-sdr"
                 } else if render_1080p {
                     "images/1080p-to-1440p-sdr"
+                } else if native_hd {
+                    "images/native-1080p-sdr"
                 } else {
                     "images/native-1440p-sdr"
                 })?
@@ -205,7 +284,11 @@ pub fn run(
     } else if let Some(mode) = upscaler {
         match native_1440p::prepare_upscaler(&mut prepared, mode) {
             Ok(()) => {
-                println!("display        the title's output, scene at {} of it through its FidelityFX path ({})", mode.scale(), mode.name());
+                println!(
+                    "display        the title's output, scene at {} of it through its FidelityFX path ({})",
+                    mode.scale(),
+                    mode.name()
+                );
                 cfg.cache_subdir(&format!("images/upscaler-{}", mode.name()))?
             }
             Err(e) => {
@@ -349,7 +432,9 @@ pub fn run(
                     title_interval_us(rate, false)
                 );
             }
-            None => println!("frame rate: our clock {ms} ms; the title's own rate (30) left as it is"),
+            None => {
+                println!("frame rate: our clock {ms} ms; the title's own rate (30) left as it is")
+            }
         }
     }
     if !execute {
@@ -450,7 +535,11 @@ fn timers(base: usize, size: usize) {
     if std::env::var("VICTORY_TIMER_LOG").ok().as_deref() != Some("1") {
         return;
     }
-    if TIMERS.iter().chain([&FRAME_US, &LIMITER_ON]).any(|&rva| rva + 0x14 > size) {
+    if TIMERS
+        .iter()
+        .chain([&FRAME_US, &LIMITER_ON])
+        .any(|&rva| rva + 0x14 > size)
+    {
         return;
     }
     std::thread::spawn(move || {
@@ -465,7 +554,12 @@ fn timers(base: usize, size: usize) {
                 .iter()
                 .map(|&t| {
                     let step = f32::from_bits(u32_at(t + 0xc));
-                    format!("{} {} {step:.4} {}", u32_at(t), u32_at(t + 4), u32_at(t + 0x10))
+                    format!(
+                        "{} {} {step:.4} {}",
+                        u32_at(t),
+                        u32_at(t + 4),
+                        u32_at(t + 0x10)
+                    )
                 })
                 .collect();
             eprintln!(
@@ -519,19 +613,30 @@ fn settings_dump(base: usize, size: usize) {
             // settings (it sizes what it makes by them soon after); then,
             // and without any, every 2 s.
             let soon = !sets.is_empty() && start.elapsed().as_secs() < 60;
-            std::thread::sleep(std::time::Duration::from_millis(if soon { 2 } else { 2000 }));
+            std::thread::sleep(std::time::Duration::from_millis(if soon {
+                2
+            } else {
+                2000
+            }));
             // SAFETY: the title's image, mapped for the life of the process.
             let Some((at, mut bytes)) = (unsafe { settings_snapshot(base, size) }) else {
                 continue;
             };
             for &(field, value) in &sets {
-                let now = u32::from_le_bytes([bytes[field], bytes[field + 1], bytes[field + 2], bytes[field + 3]]);
+                let now = u32::from_le_bytes([
+                    bytes[field],
+                    bytes[field + 1],
+                    bytes[field + 2],
+                    bytes[field + 3],
+                ]);
                 if now != value {
                     // SAFETY: inside the settings object just read (title
                     // data, writable: the title stores its settings there).
                     unsafe { ((at + field) as *mut u32).write_unaligned(value) };
                     bytes[field..field + 4].copy_from_slice(&value.to_le_bytes());
-                    eprintln!("VIctory: VICTORY_SETTINGS_SET: +{field:#x} was {now:#x}, now {value:#x}");
+                    eprintln!(
+                        "VIctory: VICTORY_SETTINGS_SET: +{field:#x} was {now:#x}, now {value:#x}"
+                    );
                 }
             }
             let Some(file) = &file else {
@@ -540,10 +645,18 @@ fn settings_dump(base: usize, size: usize) {
             if last.as_ref() == Some(&bytes) {
                 continue;
             }
-            let label = format!("{console} settings, {} s in, frame {}", start.elapsed().as_secs(), victory_hle::frames_begun());
+            let label = format!(
+                "{console} settings, {} s in, frame {}",
+                start.elapsed().as_secs(),
+                victory_hle::frames_begun()
+            );
             let text = settings_text(&label, at, &bytes);
             use std::io::Write;
-            match std::fs::OpenOptions::new().create(true).append(true).open(file) {
+            match std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(file)
+            {
                 Ok(mut f) => {
                     let _ = f.write_all(text.as_bytes());
                 }
@@ -662,7 +775,8 @@ impl LateDlls {
                         dll.base()
                     );
                     show(name, dll.bind_imports(&resolver, self.policy)?);
-                    let path = victory_loader::file_in(&self.title_dir, name).unwrap_or_else(|| self.title_dir.join(name));
+                    let path = victory_loader::file_in(&self.title_dir, name)
+                        .unwrap_or_else(|| self.title_dir.join(name));
                     set_image_path(dll.base(), &path);
                 }
                 // Visible before their `DllMain`s run, which may load more.

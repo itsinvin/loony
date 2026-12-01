@@ -120,6 +120,7 @@ Built here, on top of the fork, measured on this project's machine:
 |---|---|
 | **PIX + Nsight marker events** (`crates/victory-gpu/src/markers.rs`) | The layer names its own work on the card's timeline: the title's frame work at each submission (with how many of the title's calls it carries), and ranges over the lists the layer records itself — copies, uploads, state preludes, in-place conversions. Off by default: `VICTORY_MARKS=1`. foxhound has a full CPU timeline (the Chrome trace) but **no marker events**, so a capture of it was an undifferentiated block of work. |
 | **`victory title`** (`apps/victory/src/title.rs`) | Reads the real dump's own headers: identity, PE layout, the 68 imported modules grouped by what they are, the sealed archives. Built on the fork's own PE parser and config; no game files, nothing decrypted. |
+| **A native 1920x1080 output** (`VICTORY_NATIVE_1080P=1`) | The base could make a 1440p or ultrawide output, and a 1080p *scene* scaled up to 1440p — never a 1080p *output*, because its runner overrode the output size. This profile patches the same four fields for 1920x1080 with a temporal scale of 1.0, so nothing is upscaled. Verified against the real retail executable, and `victory run` with it prints `display 1920x1080 SDR, scene 1920x1080` and binds all 587 imports. |
 | **Loony docs** | goals, target facts, profiling plan, research — see [Documentation](#documentation) |
 | **`scripts/play-loony.ps1`** | One command for the goal-5 settings: 1080p native, 60 fps pacing, marks on |
 
